@@ -1,0 +1,212 @@
+services:
+  traefik:
+    image: traefik:v3.6
+    command:
+      - --api.dashboard=true
+      - --api.insecure=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports:
+      - "${TRAEFIK_WEB_PORT:-80}:80"
+      - "${TRAEFIK_DASHBOARD_PORT:-8080}:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - local_network
+
+  frontend1:
+    image: nginx:alpine
+    volumes:
+      - ./frontend1:/usr/share/nginx/html:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend1.rule=Host(`localhost`)"
+      - "traefik.http.routers.frontend1.entrypoints=web"
+      - "traefik.http.routers.frontend1.priority=10"
+      - "traefik.http.services.frontend1.loadbalancer.server.port=80"
+    networks:
+      - local_network
+
+  frontend2:
+    image: nginx:alpine
+    volumes:
+      - ./frontend2:/usr/share/nginx/html:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend2.rule=Host(`reception.localhost`)"
+      - "traefik.http.routers.frontend2.entrypoints=web"
+      - "traefik.http.services.frontend2.loadbalancer.server.port=80"
+    networks:
+      - local_network
+
+  backend1:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install && node backend1/server.js"
+    environment:
+      PORT: ${BACKEND1_PORT}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RESERVATION_QUEUE: ${RESERVATION_QUEUE}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_ISSUER_URL: ${KEYCLOAK_ISSUER_URL}
+      KEYCLOAK_ISSUER_ALIASES: ${KEYCLOAK_ISSUER_ALIASES}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      DATABASE_URL: ${DATABASE_URL}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+      BACKEND1_PUBLIC_URL: ${BACKEND1_PUBLIC_URL}
+    volumes:
+      - ./:/app
+    depends_on:
+      - rabbitmq
+      - my-keycloak
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend1.rule=Host(`localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.backend1.entrypoints=web"
+      - "traefik.http.routers.backend1.priority=100"
+      - "traefik.http.services.backend1.loadbalancer.server.port=4000"
+    networks:
+      - local_network
+
+  backend2:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-save express cors jose && node /app/backend2/server.js"
+    environment:
+      PORT: ${BACKEND2_PORT}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      RESERVATION_QUEUE: ${RESERVATION_QUEUE}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_ISSUER_URL: ${KEYCLOAK_ISSUER_URL}
+      KEYCLOAK_ISSUER_ALIASES: ${KEYCLOAK_ISSUER_ALIASES}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      KEYCLOAK_ADMIN_REALM: ${KEYCLOAK_ADMIN_REALM}
+      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID}
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      RESERVATIONS_TABLE: ${RESERVATIONS_TABLE}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SECURE: ${SMTP_SECURE}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_FROM: ${SMTP_FROM}
+    volumes:
+      - ./:/app
+    depends_on:
+      - my-keycloak
+      - rabbitmq
+      - mysql
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend2.rule=Host(`reception.localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.backend2.entrypoints=web"
+      - "traefik.http.routers.backend2.priority=100"
+      - "traefik.http.services.backend2.loadbalancer.server.port=3000"
+    networks:
+      - local_network
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - local_network
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    volumes:
+      - ./frontend2/db/initDb.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - local_network
+
+  my-keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: ${KC_DB_URL}
+      KC_DB_USERNAME: ${KC_DB_USERNAME}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HOSTNAME: auth.localhost
+      KC_HOSTNAME_STRICT_BACKCHANNEL: "true"
+      KEYCLOAK_ADMIN: ${KEYCLOAK_BOOTSTRAP_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec '</dev/tcp/localhost/7080'"]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+    command: ["start-dev", "--http-port", "7080", "--https-port", "7443"]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.keycloak.rule=Host(`auth.localhost`)"
+      - "traefik.http.routers.keycloak.entrypoints=web"
+      - "traefik.http.services.keycloak.loadbalancer.server.port=7080"
+      - "traefik.http.routers.keycloak-alt.rule=Host(`localhost`) && PathPrefix(`/auth`)"
+      - "traefik.http.routers.keycloak-alt.entrypoints=web"
+      - "traefik.http.routers.keycloak-alt.priority=50"
+      - "traefik.http.routers.keycloak-alt.middlewares=strip-auth"
+      - "traefik.http.middlewares.strip-auth.stripprefix.prefixes=/auth"
+    networks:
+      - local_network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: projet-emma-julie-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rabbitmq.rule=Host(`rabbitmq.localhost`)"
+      - "traefik.http.routers.rabbitmq.entrypoints=web"
+      - "traefik.http.services.rabbitmq.loadbalancer.server.port=15672"
+    networks:
+      - local_network
+
+networks:
+  local_network:
+    driver: bridge
+
+volumes:
+  rabbitmq_data:
+  postgres_data:
+  mysql_data:

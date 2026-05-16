@@ -1,0 +1,73 @@
+{
+  "realm": "hotelrealm",
+  "enabled": true,
+  "displayName": "Realm hotel",
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Role for administrator users"
+      },
+      {
+        "name": "receptionniste",
+        "description": "Role for reception users"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "my-client",
+      "name": "My Client",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "receptionniste",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "contact@julemma.emf-informatique.ch",
+      "firstName": "User",
+      "lastName": "Reception",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "recep123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "receptionniste"
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "User",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "CHANGE_ME_ADMIN_PASSWORD",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin"
+      ]
+    }
+  ]
+}

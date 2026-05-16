@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Julemma - Réception</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=20260428">
+</head>
+<body>
+
+    <!-- ═══════════════════════════════════════
+         LOGIN
+    ═══════════════════════════════════════ -->
+    <div id="page-login">
+        <div class="login-card"> 
+            <div class="login-brand">
+                <p class="login-eyebrow">Hôtel</p>
+                <h1 class="login-title">Julemma</h1>
+                <div class="gold-rule"></div>
+                <p class="login-subtitle">Espace Réception</p>
+            </div>
+
+            <div class="login-error" id="login-error">
+                Identifiants incorrects. Veuillez réessayer.
+            </div>
+
+            <form id="login-form">
+                <div class="field">
+                    <label for="login-username">Identifiant</label>
+                    <input type="text" id="login-username" placeholder="receptionniste" autocomplete="username" required>
+                </div>
+                <div class="field">
+                    <label for="login-password">Mot de passe</label>
+                    <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="login-btn">
+                    <span id="login-btn-text">Accéder</span>
+                </button>
+            </form>
+
+            <p class="login-note">Authentification sécurisée via Keycloak</p>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         APPLICATION
+    ═══════════════════════════════════════ -->
+    <div id="page-app">
+
+        <header>
+            <div class="header-left">
+                <span class="header-eyebrow">Hôtel</span>
+                <span class="header-name">Julemma</span>
+            </div>
+            <nav>
+                <button class="nav-tab active" data-section="demandes" onclick="switchTab(this,'demandes')">
+                    Demandes
+                    <span class="tab-count" id="badge-demandes">0</span>
+                </button>
+                <button class="nav-tab" data-section="calendrier" onclick="switchTab(this,'calendrier')">
+                    Calendrier
+                </button>
+            </nav>
+            <div class="header-right">
+                <span class="header-user-name" id="user-display-name">Réceptionniste</span>
+                <div class="header-avatar" id="user-avatar">R</div>
+                <button class="btn-logout" onclick="logout()">Déconnexion</button>
+            </div>
+        </header>
+
+        <main>
+
+            <!-- ── SECTION DEMANDES ── -->
+            <section id="section-demandes" class="section active">
+
+                <div class="page-head">
+                    <div>
+                        <h2 class="page-title">Demandes de réservation</h2>
+                        <p class="page-sub">Consultez, vérifiez la disponibilité et traitez chaque demande reçue.</p>
+                    </div>
+                    <button class="btn btn-ghost btn-sm" onclick="loadReservations()">Actualiser</button>
+                </div>
+
+                <div class="kpi-row">
+                    <div class="kpi">
+                        <span class="kpi-val" id="stat-attente">0</span>
+                        <span class="kpi-label">En attente</span>
+                    </div>
+                    <div class="kpi kpi-green">
+                        <span class="kpi-val" id="stat-validee">0</span>
+                        <span class="kpi-label">Confirmées</span>
+                    </div>
+                    <div class="kpi kpi-red">
+                        <span class="kpi-val" id="stat-refusee">0</span>
+                        <span class="kpi-label">Refusées</span>
+                    </div>
+                    <div class="kpi kpi-dim">
+                        <span class="kpi-val" id="stat-total">0</span>
+                        <span class="kpi-label">Total</span>
+                    </div>
+                </div>
+
+                <div class="filters">
+                    <button class="filter active" onclick="filterReservations(this,'all')">Toutes</button>
+                    <button class="filter" onclick="filterReservations(this,'en_attente')">En attente</button>
+                    <button class="filter" onclick="filterReservations(this,'validee')">Confirmées</button>
+                    <button class="filter" onclick="filterReservations(this,'refusee')">Refusées</button>
+                </div>
+
+                <div id="reservation-list" class="reservation-list"></div>
+
+            </section>
+
+            <!-- ── SECTION CALENDRIER ── -->
+            <section id="section-calendrier" class="section">
+
+                <div class="page-head">
+                    <div>
+                        <h2 class="page-title">Calendrier des séjours</h2>
+                        <p class="page-sub">Vue mensuelle de l'ensemble des réservations confirmées.</p>
+                    </div>
+                </div>
+
+                <div class="calendar-wrap">
+                    <div class="cal-header">
+                        <button class="cal-arrow" onclick="changeMonth(-1)">&#8592;</button>
+                        <h3 class="cal-month" id="cal-title"></h3>
+                        <button class="cal-arrow" onclick="changeMonth(1)">&#8594;</button>
+                    </div>
+                    <div class="cal-body">
+                        <div class="cal-weekdays">
+                            <div>Lun</div><div>Mar</div><div>Mer</div>
+                            <div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div>
+                        </div>
+                        <div class="cal-grid" id="calendar-days"></div>
+                    </div>
+                    <div class="cal-legend">
+                        <span class="legend-item"><span class="legend-swatch swatch-checkin"></span>Arrivée</span>
+                        <span class="legend-item"><span class="legend-swatch swatch-stay"></span>Séjour</span>
+                        <span class="legend-item"><span class="legend-swatch swatch-checkout"></span>Départ</span>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         MODALE
+    ═══════════════════════════════════════ -->
+    <div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+        <div class="modal">
+            <h3 class="modal-title" id="modal-title"></h3>
+            <p class="modal-body" id="modal-body"></p>
+            <textarea class="modal-reason" id="modal-reason" placeholder="Motif du refus (optionnel)…"></textarea>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+                <button class="btn" id="modal-confirm-btn" onclick="confirmModal()"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toasts -->
+    <div id="toast-container"></div>
+
+    <script src="./js/app.js?v=20260428" type="module"></script>
+</body>
+</html>
